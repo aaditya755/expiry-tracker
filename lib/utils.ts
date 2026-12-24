@@ -1,12 +1,16 @@
 import { ExpiryStatus } from "@/types";
 
+/** Reads "YYYY-MM-DD" as a local day. `new Date(string)` would use UTC. */
+function parseDay(date: string): Date {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 export function getDaysRemaining(expiryDate: string): number {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const expiry = new Date(expiryDate);
-  expiry.setHours(0, 0, 0, 0);
-  const diff = expiry.getTime() - today.getTime();
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  const diff = parseDay(expiryDate).getTime() - today.getTime();
+  return Math.round(diff / (1000 * 60 * 60 * 24));
 }
 
 export function getExpiryStatus(expiryDate: string): ExpiryStatus {
@@ -24,13 +28,9 @@ export function getExpiryColor(expiryDate: string): string {
 }
 
 export function formatExpiryDate(expiryDate: string): string {
-  return new Date(expiryDate).toLocaleDateString("en-IN", {
+  return parseDay(expiryDate).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
-}
-
-export function generateId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }

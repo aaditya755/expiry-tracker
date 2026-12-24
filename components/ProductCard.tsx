@@ -1,6 +1,8 @@
+import { useState } from "react";
+import Link from "next/link";
 import { Product } from "@/types";
 import { formatExpiryDate, getExpiryStatus } from "@/lib/utils";
-import { deleteProduct } from "@/lib/storage";
+import { api, errorMessage } from "@/lib/api";
 import ExpiryBadge from "./ExpiryBadge";
 
 interface Props {
@@ -18,9 +20,19 @@ export default function ProductCard({ product, onDelete }: Props) {
       ? "border-amber-200"
       : "border-green-100";
 
-  function handleDelete() {
-    deleteProduct(product.id);
-    onDelete(product.id);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleDelete() {
+    setDeleting(true);
+    setError("");
+    try {
+      await api.deleteProduct(product.id);
+      onDelete(product.id);
+    } catch (err) {
+      setError(errorMessage(err));
+      setDeleting(false);
+    }
   }
 
   return (
@@ -55,13 +67,23 @@ export default function ProductCard({ product, onDelete }: Props) {
         <p className="text-slate-400 text-xs">
           Expires: {formatExpiryDate(product.expiryDate)}
         </p>
-        <button
-          onClick={handleDelete}
-          className="text-red-400 text-xs font-semibold bg-red-50 px-3 py-1.5 rounded-full active:scale-95 transition-transform"
-        >
-          Delete
-        </button>
+        <div className="flex gap-2">
+          <Link
+            href={`/products/${product.id}/edit`}
+            className="text-slate-500 text-xs font-semibold bg-slate-100 px-3 py-1.5 rounded-full active:scale-95 transition-transform"
+          >
+            Edit
+          </Link>
+          <button
+            onClick={handleDelete}
+            disabled={deleting}
+            className="text-red-400 text-xs font-semibold bg-red-50 px-3 py-1.5 rounded-full active:scale-95 transition-transform disabled:opacity-50"
+          >
+            {deleting ? "Deleting..." : "Delete"}
+          </button>
+        </div>
       </div>
+      {error && <p className="text-red-500 text-xs mt-2">{error}</p>}
     </div>
   );
 }

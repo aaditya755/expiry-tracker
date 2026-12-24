@@ -1,32 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getProducts } from "@/lib/storage";
-import { Product, PRODUCT_CATEGORIES } from "@/types";
+import { useState } from "react";
+import { useProducts } from "@/lib/useProducts";
+import { PRODUCT_CATEGORIES } from "@/types";
 import ProductCard from "@/components/ProductCard";
 import BottomNav from "@/components/BottomNav";
+import PageStatus from "@/components/PageStatus";
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
+  const { products, setProducts, error, reload } = useProducts();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
-  const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-    setProducts(getProducts());
-  }, []);
-
-  if (!mounted) return null;
-
-  function handleDelete(id: string) {
-    setProducts((prev) => prev.filter((p) => p.id !== id));
+  if (!products) {
+    return <PageStatus error={error} onRetry={reload} active="products" />;
   }
 
+  function handleDelete(id: string) {
+    setProducts((prev) => prev && prev.filter((p) => p.id !== id));
+  }
+
+  const query = search.trim().toLowerCase();
   const filtered = products
-    .filter((p) =>
-      p.name.toLowerCase().includes(search.toLowerCase())
-    )
+    .filter((p) => `${p.name} ${p.brand}`.toLowerCase().includes(query))
     .filter((p) => filter === "All" || p.category === filter);
 
   return (

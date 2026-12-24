@@ -1,45 +1,46 @@
-export function requestNotificationPermission() {
-  if (!("Notification" in window)) {
-    console.log("Browser does not support notifications");
-    return;
-  }
+import { Product } from "@/types";
+import { getDaysRemaining } from "./utils";
 
-  if (Notification.permission === "default") {
-    Notification.requestPermission();
-  }
+export type AlertPermission = NotificationPermission | "unsupported";
+
+export function alertPermission(): AlertPermission {
+  return "Notification" in window && "serviceWorker" in navigator
+    ? Notification.permission
+    : "unsupported";
 }
 
-export function sendNotification(title: string, body: string) {
-  if (Notification.permission === "granted") {
-    new Notification(title, {
-      body,
-      icon: "/vercel.svg", // you can change later
-    });
-  }
+export async function requestAlertPermission(): Promise<AlertPermission> {
+  const current = alertPermission();
+  return current === "default" ? Notification.requestPermission() : current;
 }
 
-export function checkExpiryNotifications(products: any[]) {
-  const now = new Date();
+export function buildAlert(products: Product[], daysBeforeExpiry: number) {
+  const expired = products.filter((p) => getDaysRemaining(p.expiryDate) < 0);
+  const soon = products.filter((p) => {
+    const days = getDaysRemaining(p.expiryDate);
+    return days >= 0 && days <= daysBeforeExpiry;
+  });
+  if (!expired.length && !soon.length) return null;
 
-  products.forEach((product) => {
-    const expiryDate = new Date(product.expiryDate);
-    const diffTime = expiryDate.getTime() - now.getTime();
-    const daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  const title = [
+    expired.length && `${expired.length} expired`,
+    soon.length && `${soon.length} expiring soon`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const names = [...soon, ...expired].map((p) => p.name);
+  const extra = names.length - 4;
+  const body = names.slice(0, 4).join(", ") + (extra > 0 ? ` +${extra} more` : "");
+  return { title, body };
+}
 
-    // Expired
-    if (daysLeft < 0) {
-      sendNotification(
-        "❌ Product Expired",
-        `${product.name} has expired`
-      );
-    }
-
-    // Expiring soon (within 3 days)
-    else if (daysLeft <= 3) {
-      sendNotification(
-        "⚠️ Expiring Soon",
-        `${product.name} will expire in ${daysLeft} day(s)`
-      );
-    }
+export async function showAlert(title: string, body: string) {
+  // Chrome on Android only allows notifications through a service worker.
+  await navigator.serviceWorker.register("/sw.js");
+  const registration = await navigator.serviceWorker.ready;
+  await registration.showNotification(title, {
+    body,
+    icon: "/favicon.ico",
+    tag: "expiry-alert",
   });
 }

@@ -1,14 +1,16 @@
-export interface Product {
-  id: string;
+export interface ProductInput {
   name: string;
-  brand?: string;
+  brand: string;
   category: string;
   expiryDate: string;
   quantity: number;
-  unit?: string;
-  location?: string;
-  barcode?: string;
-  imageUrl?: string;
+  unit: string;
+  location: string;
+  barcode: string;
+}
+
+export interface Product extends ProductInput {
+  id: string;
   createdAt: string;
 }
 
@@ -49,14 +51,14 @@ export const STORAGE_LOCATIONS = [
   "Other",
 ];
 
-export interface NotificationPreference {
-  enabled: boolean;
+export interface AppSettings {
+  notificationsEnabled: boolean;
   daysBeforeExpiry: number;
-  time: string;
+  defaultLocation: string;
 }
 
-export interface AppSettings {
-  notifications: NotificationPreference;
-  defaultLocation: string;
-  currency: "INR" | "USD";
+export interface User {
+  id: string;
+  name: string;
+  email: string;
 }

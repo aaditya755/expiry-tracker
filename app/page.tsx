@@ -1,23 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getProducts } from "@/lib/storage";
 import { getDaysRemaining, getExpiryStatus } from "@/lib/utils";
-import { Product } from "@/types";
+import { useProducts } from "@/lib/useProducts";
 import ExpiryBadge from "@/components/ExpiryBadge";
 import BottomNav from "@/components/BottomNav";
+import ImportBanner from "@/components/ImportBanner";
+import PageStatus from "@/components/PageStatus";
 
 export default function Dashboard() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [mounted, setMounted] = useState(false);
+  const { products, error, reload } = useProducts();
 
-  useEffect(() => {
-    setMounted(true);
-    setProducts(getProducts());
-  }, []);
-
-  if (!mounted) return null;
+  if (!products) {
+    return <PageStatus error={error} onRetry={reload} active="home" />;
+  }
 
   const expired = products.filter((p) => getDaysRemaining(p.expiryDate) < 0);
   const expiringSoon = products.filter((p) => {
@@ -86,6 +82,8 @@ export default function Dashboard() {
           </div>
         </div>
 
+        <ImportBanner onImported={reload} />
+
         {/* Quick Add CTA */}
         <Link href="/add">
           <div className="bg-[#F5A623] rounded-2xl p-4 flex items-center justify-between mb-6 shadow-md active:scale-95 transition-transform">
@@ -140,8 +138,9 @@ export default function Dashboard() {
                     : "bg-green-400";
 
                 return (
-                  <div
+                  <Link
                     key={product.id}
+                    href={`/products/${product.id}/edit`}
                     className={`bg-white rounded-2xl p-4 shadow-sm border ${borderColor} flex items-center justify-between`}
                   >
                     <div className="flex items-center gap-3">
@@ -157,7 +156,7 @@ export default function Dashboard() {
                       </div>
                     </div>
                     <ExpiryBadge expiryDate={product.expiryDate} />
-                  </div>
+                  </Link>
                 );
               })}
             </div>
