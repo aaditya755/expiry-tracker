@@ -54,12 +54,14 @@ export async function createProducts(
     return `($1, ${slots.join(", ")})`;
   });
   const db = await getDb();
-  return db.query<Product>(
+  const saved = await db.query<Product>(
     `INSERT INTO products
        (user_id, name, brand, category, expiry_date, quantity, unit, location, barcode)
      VALUES ${rows.join(", ")} RETURNING ${COLUMNS}`,
     params
   );
+  await rememberBarcodes(saved);
+  return saved;
 }
 
 export async function updateProduct(
@@ -76,6 +78,7 @@ export async function updateProduct(
     [id, userId, ...values(input)]
   );
   if (!product) throw new ApiError(404, "Product not found.");
+  await rememberBarcodes([product]);
   return product;
 }
 
@@ -92,4 +95,31 @@ export async function deleteProduct(userId: string, id: string) {
 export async function deleteAllProducts(userId: string) {
   const db = await getDb();
   await db.query("DELETE FROM products WHERE user_id = $1", [userId]);
+}
+
+/** Lets the next scan of the same barcode fill in what the user saved. */
+async function rememberBarcodes(products: Product[]) {
+  const ids = products.filter((p) => p.barcode).map((p) => p.id);
+  if (!ids.length) return;
+  const db = await getDb();
+  await db.query(
+    `INSERT INTO known_barcodes (user_id, barcode, name, brand, category)
+     SELECT DISTINCT ON (barcode) user_id, barcode, name, brand, category
+       FROM products WHERE id = ANY($1::uuid[])
+     ON CONFLICT (user_id, barcode) DO UPDATE SET
+       name = excluded.name, brand = excluded.brand, category = excluded.category`,
+    [ids]
+  );
+}
+
+export async function findKnownBarcode(userId: string, barcode: string) {
+  const db = await getDb();
+  const [known] = await db.query<
+    Pick<ProductInput, "name" | "brand" | "category">
+  >(
+    `SELECT name, brand, category FROM known_barcodes
+      WHERE user_id = $1 AND barcode = $2`,
+    [userId, barcode]
+  );
+  return known;
 }

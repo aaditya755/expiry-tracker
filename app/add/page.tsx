@@ -25,11 +25,14 @@ function AddProduct() {
 
   const get = (key: string) => params.get(key) ?? "";
   const barcode = get("barcode");
-  const subtitle = !barcode
-    ? "Enter product details below"
-    : get("name")
-    ? "Check the details and add the expiry date"
-    : `No details found for ${barcode}. Please fill them in.`;
+  let subtitle = "Enter product details below";
+  if (get("name")) {
+    subtitle = "Check the details and add the expiry date";
+  } else if (get("lookup") === "failed") {
+    subtitle = `Could not look up ${barcode} right now. Please fill in the details.`;
+  } else if (barcode) {
+    subtitle = `${barcode} is not in the product database. Fill it in once and your next scan will remember it.`;
+  }
 
   return (
     <ProductForm

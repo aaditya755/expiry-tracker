@@ -29,6 +29,7 @@ export default function ScanPage() {
         if (result.category) query.set("category", result.category);
       } catch {
         // The add form opens anyway and asks for the details.
+        query.set("lookup", "failed");
       }
       router.push(`/add?${query}`);
     },

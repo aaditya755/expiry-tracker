@@ -159,6 +159,31 @@ test("one account cannot see or change another account's products", async () => 
   assert.equal((await alice.call("GET", path)).status, 200);
 });
 
+test("a saved barcode is remembered, even after the product is deleted", async () => {
+  const { call } = await signedIn();
+  const barcode = "8900000000018";
+  const added = await call("POST", "/api/products", { ...milk, barcode });
+  const id = added.data.product.id;
+  await call("PUT", `/api/products/${id}`, { ...milk, barcode, name: "Curd" });
+  await call("DELETE", `/api/products/${id}`);
+
+  const found = await call("GET", `/api/barcode/${barcode}`);
+  assert.deepEqual(found.data, {
+    found: true,
+    name: "Curd",
+    brand: "Amul",
+    category: "Dairy",
+  });
+  // Another account does not get these details.
+  const other = await bob.call("GET", `/api/barcode/${barcode}`);
+  assert.notEqual(other.data.name, "Curd");
+});
+
+test("the brand is filled in from the company number for unknown products", async () => {
+  const { data } = await alice.call("GET", "/api/barcode/8901058842722");
+  assert.equal(data.brand, "Nestlé");
+});
+
 test("import saves everything or nothing, and clear removes it all", async () => {
   const { call } = await signedIn();
   const bad = await call("POST", "/api/products/import", {

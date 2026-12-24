@@ -44,6 +44,15 @@ const SCHEMA = `
     created_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS products_user_id_idx ON products(user_id, expiry_date);
+  -- Details a user has saved for a barcode, kept after the product is deleted.
+  CREATE TABLE IF NOT EXISTS known_barcodes (
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    barcode text NOT NULL,
+    name text NOT NULL,
+    brand text NOT NULL,
+    category text NOT NULL,
+    PRIMARY KEY (user_id, barcode)
+  );
 `;
 
 async function connect(): Promise<Db> {
