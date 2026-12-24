@@ -41,7 +41,6 @@ export default function PhotoButton({ label, hint, onPhoto }: Props) {
         <input
           type="file"
           accept="image/*"
-          capture="environment"
           disabled={busy}
           onChange={handleChange}
           className="sr-only"
