@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BrowserMultiFormatReader } from "@zxing/library";
 import { useRouter } from "next/navigation";
 import { api, BarcodeResult } from "@/lib/api";
+import { scanBarcode } from "@/lib/barcodeScanner";
 import BottomNav from "@/components/BottomNav";
 
 export default function ScanPage() {
@@ -16,7 +16,7 @@ export default function ScanPage() {
 
   const openProduct = useCallback(
     async (barcode: string) => {
-      // The scanner keeps reporting the same barcode, so act only once.
+      // The camera and the typed form can both get here, so act only once.
       if (busyRef.current) return;
       busyRef.current = true;
       setLoading(true);
@@ -36,38 +36,19 @@ export default function ScanPage() {
   );
 
   useEffect(() => {
-    const codeReader = new BrowserMultiFormatReader();
-    let stopped = false;
+    const controller = new AbortController();
 
-    async function startScanner() {
-      try {
-        if (!navigator.mediaDevices) throw new Error("No camera support");
-        await codeReader.decodeFromConstraints(
-          { video: { facingMode: "environment" } }, // 🔥 best for mobile
-          videoRef.current!,
-          (result) => {
-            const text = result?.getText() ?? "";
-            // Skips QR codes and other text that is not a product barcode.
-            if (!stopped && /^\d{6,14}$/.test(text)) openProduct(text);
-          }
+    scanBarcode(videoRef.current!, controller.signal, openProduct).catch(
+      (err) => {
+        if (controller.signal.aborted) return;
+        console.error("Scanner stopped", err);
+        setCameraError(
+          "Camera access denied or not available. Type the barcode instead."
         );
-        // The page was left while the camera was still starting.
-        if (stopped) codeReader.reset();
-      } catch {
-        if (!stopped) {
-          setCameraError(
-            "Camera access denied or not available. Type the barcode instead."
-          );
-        }
       }
-    }
+    );
 
-    startScanner();
-
-    return () => {
-      stopped = true;
-      codeReader.reset();
-    };
+    return () => controller.abort();
   }, [openProduct]);
 
   return (
