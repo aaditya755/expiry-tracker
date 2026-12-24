@@ -6,7 +6,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatExpiryDate } from "@/lib/utils";
 import { PackDetails, ProductInput, PRODUCT_CATEGORIES, STORAGE_LOCATIONS } from "@/types";
 import BottomNav from "@/components/BottomNav";
-import PhotoButton from "@/components/PhotoButton";
+import PhotoButtons from "@/components/PhotoButtons";
 
 function logFailure(err: unknown) {
   console.error("Could not read the photo", err);
@@ -53,8 +53,8 @@ export default function ProductForm({
   }, []);
 
   const photoHint = canAskAi
-    ? "Read on your phone. Only if that fails, the photo is sent to Adaption AI."
-    : "Read on your phone. The photo is not uploaded.";
+    ? "Read on your device. Only if that fails, the photo is sent to Adaption AI."
+    : "Read on your device. The photo is not uploaded.";
 
   async function readDate(file: File) {
     // Loaded only when used, because the text reader is large.
@@ -137,8 +137,8 @@ export default function ProductForm({
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="px-4 mt-6 space-y-4">
-        <PhotoButton
-          label="✨ Fill from pack photo"
+        <PhotoButtons
+          label="✨ Fill the details from a pack photo"
           hint={photoHint}
           onPhoto={readPack}
         />
@@ -207,8 +207,8 @@ export default function ProductForm({
             className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-700 outline-none focus:border-[#F5A623]"
           />
           <div className="mt-2">
-            <PhotoButton
-              label="📷 Read date from pack"
+            <PhotoButtons
+              label="Read the date from the pack"
               hint={photoHint}
               onPhoto={readDate}
             />
