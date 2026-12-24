@@ -53,6 +53,10 @@ const SCHEMA = `
     category text NOT NULL,
     PRIMARY KEY (user_id, barcode)
   );
+  CREATE TABLE IF NOT EXISTS photo_reads (
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
 `;
 
 async function connect(): Promise<Db> {

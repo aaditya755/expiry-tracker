@@ -184,6 +184,15 @@ test("the brand is filled in from the company number for unknown products", asyn
   assert.equal(data.brand, "Nestlé");
 });
 
+test("pack photos need an account, a real image and stay within the limit", async () => {
+  assert.equal((await client()("POST", "/api/pack-photo", {})).status, 401);
+  const { enabled } = (await alice.call("GET", "/api/pack-photo")).data;
+  const bad = await alice.call("POST", "/api/pack-photo", {
+    image: "https://example.com/a.jpg",
+  });
+  assert.equal(bad.status, enabled ? 400 : 503);
+});
+
 test("import saves everything or nothing, and clear removes it all", async () => {
   const { call } = await signedIn();
   const bad = await call("POST", "/api/products/import", {

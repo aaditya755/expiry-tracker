@@ -14,6 +14,12 @@ export interface Product extends ProductInput {
   createdAt: string;
 }
 
+/** What a pack photo shows. Empty text means it could not be read. */
+export type PackDetails = Pick<
+  ProductInput,
+  "name" | "brand" | "category" | "expiryDate"
+>;
+
 export type ExpiryStatus = "expired" | "warning" | "safe";
 
 export type ProductCategory =

@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local database
 /.data/
+
+# copied from node_modules by scripts/copy-ocr.mjs
+/public/ocr/

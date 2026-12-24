@@ -1,4 +1,4 @@
-import { AppSettings, Product, ProductInput, User } from "@/types";
+import { AppSettings, PackDetails, Product, ProductInput, User } from "@/types";
 
 export class ApiRequestError extends Error {
   constructor(public status: number, message: string) {
@@ -71,4 +71,7 @@ export const api = {
 
   lookupBarcode: (code: string) =>
     request<BarcodeResult>("GET", `/api/barcode/${encodeURIComponent(code)}`),
+  packReaderEnabled: () => request<{ enabled: boolean }>("GET", "/api/pack-photo"),
+  readPack: (image: string) =>
+    request<{ details: PackDetails }>("POST", "/api/pack-photo", { image }),
 };

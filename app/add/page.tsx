@@ -27,7 +27,9 @@ function AddProduct() {
   const barcode = get("barcode");
   let subtitle = "Enter product details below";
   if (get("name")) {
-    subtitle = "Check the details and add the expiry date";
+    subtitle = get("expiryDate")
+      ? "Check the details and the expiry date"
+      : "Check the details and add the expiry date";
   } else if (get("lookup") === "failed") {
     subtitle = `Could not look up ${barcode} right now. Please fill in the details.`;
   } else if (barcode) {
@@ -44,6 +46,7 @@ function AddProduct() {
         brand: get("brand"),
         category: get("category"),
         barcode,
+        expiryDate: get("expiryDate"),
         location: defaultLocation,
       }}
       onSave={async (product) => {

@@ -1,10 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { errorMessage } from "@/lib/api";
-import { ProductInput, PRODUCT_CATEGORIES, STORAGE_LOCATIONS } from "@/types";
+import { api, errorMessage } from "@/lib/api";
+import { formatExpiryDate } from "@/lib/utils";
+import { PackDetails, ProductInput, PRODUCT_CATEGORIES, STORAGE_LOCATIONS } from "@/types";
 import BottomNav from "@/components/BottomNav";
+import PhotoButton from "@/components/PhotoButton";
+
+function logFailure(err: unknown) {
+  console.error("Could not read the photo", err);
+  return null;
+}
 
 interface Props {
   title: string;
@@ -34,6 +41,64 @@ export default function ProductForm({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  const [canAskAi, setCanAskAi] = useState(false);
+
+  useEffect(() => {
+    api.packReaderEnabled().then(
+      ({ enabled }) => setCanAskAi(enabled),
+      // The form works without it.
+      () => {}
+    );
+  }, []);
+
+  const photoHint = canAskAi
+    ? "Read on your phone. Only if that fails, the photo is sent to Adaption AI."
+    : "Read on your phone. The photo is not uploaded.";
+
+  async function readDate(file: File) {
+    // Loaded only when used, because the text reader is large.
+    const { readExpiryPhoto, askAi } = await import("@/lib/packPhoto");
+    let expiryDate = await readExpiryPhoto(file).catch(logFailure);
+    let usedAi = false;
+    if (!expiryDate && canAskAi) {
+      expiryDate = (await askAi(file).catch(logFailure))?.expiryDate || null;
+      usedAi = true;
+    }
+    if (!expiryDate) {
+      return "No expiry date found. Take a closer photo of the date, or type it.";
+    }
+    const date = expiryDate;
+    setForm((prev) => ({ ...prev, expiryDate: date }));
+    return `Read ${formatExpiryDate(date)}${usedAi ? " with AI" : ""}. Please check it against the pack.`;
+  }
+
+  async function readPack(file: File) {
+    const { readPackPhoto, askAi } = await import("@/lib/packPhoto");
+    const onPhone = await readPackPhoto(file, form.brand).catch(logFailure);
+    let details: Partial<PackDetails> = onPhone?.details ?? {};
+    let usedAi = false;
+    if (!onPhone?.sure && canAskAi) {
+      const answer = await askAi(file).catch(logFailure);
+      if (answer?.name) {
+        // A date that was read on the phone has been checked twice there.
+        details = { ...answer, expiryDate: details.expiryDate || answer.expiryDate };
+        usedAi = true;
+      }
+    }
+
+    const read = Object.entries(details).filter(([, value]) => value);
+    if (!details.name && !details.expiryDate) {
+      return "Could not read this pack. Try a closer, straight photo of the front.";
+    }
+    setForm((prev) => ({ ...prev, ...Object.fromEntries(read) }));
+    if (!usedAi && !onPhone?.sure) {
+      return "Only part of the pack was readable. Please complete the details.";
+    }
+    return `Filled in from the photo${usedAi ? " with AI" : ""}. Please check ${
+      details.expiryDate ? "the details and the date." : "it and add the expiry date."
+    }`;
+  }
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -72,6 +137,12 @@ export default function ProductForm({
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="px-4 mt-6 space-y-4">
+        <PhotoButton
+          label="✨ Fill from pack photo"
+          hint={photoHint}
+          onPhoto={readPack}
+        />
+
         {/* Name */}
         <div>
           <label htmlFor="name" className="text-[#1C2B3A] font-semibold text-sm mb-1 block">
@@ -135,6 +206,13 @@ export default function ProductForm({
             onChange={handleChange}
             className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-700 outline-none focus:border-[#F5A623]"
           />
+          <div className="mt-2">
+            <PhotoButton
+              label="📷 Read date from pack"
+              hint={photoHint}
+              onPhoto={readDate}
+            />
+          </div>
         </div>
 
         {/* Quantity and Unit */}

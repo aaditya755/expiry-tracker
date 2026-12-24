@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, BarcodeResult } from "@/lib/api";
-import { scanBarcode } from "@/lib/barcodeScanner";
+import { Scan, scanPhoto, scanWithCamera } from "@/lib/barcodeScanner";
 import BottomNav from "@/components/BottomNav";
 
 export default function ScanPage() {
@@ -12,18 +12,24 @@ export default function ScanPage() {
   const [loading, setLoading] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [typed, setTyped] = useState("");
+  const [photoStatus, setPhotoStatus] = useState("");
+  const [track, setTrack] = useState<MediaStreamTrack | null>(null);
+  const [torchOn, setTorchOn] = useState(false);
   const router = useRouter();
 
   const openProduct = useCallback(
-    async (barcode: string) => {
+    async ({ barcode, expiryDate }: Scan) => {
       // The camera and the typed form can both get here, so act only once.
       if (busyRef.current) return;
       busyRef.current = true;
       setLoading(true);
 
       const query = new URLSearchParams({ barcode });
+      if (expiryDate) query.set("expiryDate", expiryDate);
       try {
-        const result: BarcodeResult = await api.lookupBarcode(barcode);
+        const result: BarcodeResult = barcode
+          ? await api.lookupBarcode(barcode)
+          : { found: false };
         if (result.name) query.set("name", result.name);
         if (result.brand) query.set("brand", result.brand);
         if (result.category) query.set("category", result.category);
@@ -39,7 +45,18 @@ export default function ScanPage() {
   useEffect(() => {
     const controller = new AbortController();
 
-    scanBarcode(videoRef.current!, controller.signal, openProduct).catch(
+    scanWithCamera({
+      video: videoRef.current!,
+      signal: controller.signal,
+      onCamera: (camera) => {
+        // Only some phones let a website switch the light on.
+        const abilities = camera.getCapabilities?.() as
+          | { torch?: boolean }
+          | undefined;
+        if (abilities?.torch) setTrack(camera);
+      },
+      onScan: openProduct,
+    }).catch(
       (err) => {
         if (controller.signal.aborted) return;
         console.error("Scanner stopped", err);
@@ -51,6 +68,31 @@ export default function ScanPage() {
 
     return () => controller.abort();
   }, [openProduct]);
+
+  async function toggleTorch() {
+    try {
+      await track?.applyConstraints({
+        advanced: [{ torch: !torchOn } as MediaTrackConstraintSet],
+      });
+      setTorchOn(!torchOn);
+    } catch {
+      setTrack(null);
+    }
+  }
+
+  async function handlePhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setPhotoStatus("Reading the photo...");
+    const scan = await scanPhoto(file).catch(() => null);
+    if (scan) {
+      openProduct(scan);
+    } else {
+      setPhotoStatus("No barcode found in the photo. Try a closer, sharper one.");
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center pt-6 pb-24 px-4 text-white bg-[#1C2B3A]">
@@ -74,13 +116,34 @@ export default function ScanPage() {
       <p role="status" className="mt-4 text-sm opacity-70 text-center">
         {loading
           ? "Fetching product details..."
-          : cameraError || "Align barcode inside the frame"}
+            : photoStatus || cameraError || "Align barcode inside the frame"}
       </p>
+
+      <div className="mt-4 flex gap-2">
+        {track && (
+          <button
+            onClick={toggleTorch}
+            aria-pressed={torchOn}
+            className="bg-white/10 px-4 py-2 rounded-full text-sm"
+          >
+            🔦 {torchOn ? "Light off" : "Light on"}
+          </button>
+        )}
+        <label className="bg-white/10 px-4 py-2 rounded-full text-sm cursor-pointer">
+          🖼️ Use a photo
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handlePhoto}
+            className="sr-only"
+          />
+        </label>
+      </div>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          openProduct(typed.trim());
+          openProduct({ barcode: typed.trim() });
         }}
         className="mt-4 flex gap-2 w-full max-w-sm"
       >
